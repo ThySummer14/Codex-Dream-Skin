@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { assertLoopbackDebuggerUrl, isExpectedRendererTarget } from "./cdp-endpoint.mjs";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 
@@ -28,7 +30,7 @@ function parseArgs(argv) {
 class CdpSession {
   constructor(target) {
     this.target = target;
-    this.ws = new WebSocket(target.webSocketDebuggerUrl);
+    this.ws = new WebSocket(assertLoopbackDebuggerUrl(target.webSocketDebuggerUrl, target.debugPort));
     this.nextId = 1;
     this.pending = new Map();
     this.listeners = new Map();
@@ -107,7 +109,9 @@ async function waitForTargets(port, timeoutMs) {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const targets = await response.json();
-      const pages = targets.filter((item) => item.type === "page" && item.url.startsWith("app://"));
+      const pages = targets
+        .filter((item) => isExpectedRendererTarget(item, port))
+        .map((item) => ({ ...item, debugPort: port }));
       if (pages.length) return pages;
     } catch (error) {
       lastError = error;

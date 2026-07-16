@@ -24,7 +24,7 @@ Apply a reversible renderer skin through Chromium DevTools Protocol while launch
 - Keep decorative layers `pointer-events: none` and keep real buttons, navigation, and composer above them.
 - On app updates, rerun install and launch; the scripts discover the current Appx package dynamically.
 - If port `9335` is occupied, choose another port consistently for start, verify, and restore.
-- Keep the injection daemon running for navigation/reload resilience. Its state and logs live under `%LOCALAPPDATA%\CodexDreamSkin`.
+- Keep the injection daemon running for navigation/reload resilience. Its state and logs live under `%LOCALAPPDATA%\CodexDreamSkin`; stop it only after its executable, script path, and recorded start time match.
 
 ## Resources
 

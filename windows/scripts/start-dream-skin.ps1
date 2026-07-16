@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common.ps1')
 $SkillRoot = Split-Path -Parent $PSScriptRoot
 $Injector = Join-Path $PSScriptRoot 'injector.mjs'
 $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
@@ -43,7 +44,7 @@ if (-not (Test-CodexDebugPort $Port)) {
   if (-not $package) { throw 'The OpenAI.Codex Store package is not installed.' }
   $exe = Join-Path $package.InstallLocation 'app\ChatGPT.exe'
   if (-not (Test-Path -LiteralPath $exe)) { throw "Codex executable not found: $exe" }
-  $arguments = @("--remote-debugging-port=$Port")
+  $arguments = @('--remote-debugging-address=127.0.0.1', "--remote-debugging-port=$Port")
   if ($ProfilePath) {
     New-Item -ItemType Directory -Force -Path $ProfilePath | Out-Null
     $arguments += "--user-data-dir=$ProfilePath"
@@ -60,8 +61,12 @@ while (-not (Test-CodexDebugPort $Port)) {
 if (Test-Path -LiteralPath $StatePath) {
   try {
     $old = Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
-    if ($old.injectorPid) { Stop-Process -Id ([int]$old.injectorPid) -Force -ErrorAction SilentlyContinue }
-  } catch {}
+  } catch {
+    throw "Existing Dream Skin state could not be read safely: $($_.Exception.Message)"
+  }
+  if (-not (Stop-DreamSkinRecordedInjector -State $old -ExpectedInjector $Injector -ExpectedNode $node)) {
+    throw 'The recorded injector PID failed identity validation. State was preserved and a second injector was not started.'
+  }
 }
 
 if ($ForegroundInjector) {
@@ -71,9 +76,13 @@ if ($ForegroundInjector) {
 
 $injectorArgs = @("`"$Injector`"", '--watch', '--port', "$Port")
 $daemon = Start-Process -FilePath $node -ArgumentList $injectorArgs -WindowStyle Hidden -PassThru -RedirectStandardOutput $StdoutPath -RedirectStandardError $StderrPath
+$daemon.Refresh()
 @{
   port = $Port
   injectorPid = $daemon.Id
+  injectorStartedAtUtc = $daemon.StartTime.ToUniversalTime().ToString('o')
+  injectorExecutable = $node
+  injectorScript = $Injector
   startedAt = (Get-Date).ToString('o')
   skillRoot = $SkillRoot
   profilePath = $ProfilePath

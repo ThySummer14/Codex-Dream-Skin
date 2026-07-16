@@ -31,3 +31,4 @@
 
 - Start when the debug port is occupied: fail with a clear message or use a caller-selected port.
 - Start after Codex updates: package discovery and injection still work without patching installed files.
+- Tamper the recorded injector PID or start time: Start/Restore must preserve state and refuse to stop the mismatched process.

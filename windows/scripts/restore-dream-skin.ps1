@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common.ps1')
 $node = (Get-Command node -ErrorAction Stop).Source
 $injector = Join-Path $PSScriptRoot 'injector.mjs'
 $StateRoot = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin'
@@ -14,8 +15,12 @@ $StatePath = Join-Path $StateRoot 'state.json'
 if (Test-Path -LiteralPath $StatePath) {
   try {
     $state = Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json
-    if ($state.injectorPid) { Stop-Process -Id ([int]$state.injectorPid) -Force -ErrorAction SilentlyContinue }
-  } catch {}
+  } catch {
+    throw "Dream Skin state could not be read safely: $($_.Exception.Message)"
+  }
+  if (-not (Stop-DreamSkinRecordedInjector -State $state -ExpectedInjector $injector -ExpectedNode $node)) {
+    throw 'The recorded injector PID failed identity validation. Restore stopped without deleting state.'
+  }
   Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
 }
 Start-Sleep -Milliseconds 250
